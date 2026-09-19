@@ -51,6 +51,19 @@ export const OUSTAZ: Oustaz[] = [
 
 ---
 
+## 📥 Vos audios sont sur Telegram ?
+
+Un dossier [`telegram-sync/`](telegram-sync/) contient un **pont** qui récupère
+automatiquement les dars publiés sur vos canaux Telegram, les héberge sur un
+stockage (Cloudflare R2) et génère `public/dars.json` que l'app lit :
+
+```
+Canal Telegram  ──►  telegram-sync  ──►  R2  ──►  public/dars.json  ──►  App
+```
+
+Voir [`telegram-sync/README.md`](telegram-sync/README.md) pour la configuration.
+Sans `dars.json`, l'app affiche les données de démonstration de `src/data/oustaz.ts`.
+
 ## 🗄️ Où héberger les fichiers audio ?
 
 L'app ne stocke rien : elle lit chaque `audioUrl`. Choisissez selon votre besoin :

@@ -18,10 +18,39 @@ import {
 type Positions = Record<string, { s: number; d: number }>
 type Onglet = 'oustaz' | 'favoris'
 
-/** Détecte le contenu de démonstration pour afficher le bandeau d'aide. */
-const EST_DEMO = OUSTAZ.some((o) => o.dars.some((d) => d.audioUrl.includes('soundhelix.com')))
+/** Détecte le contenu de démonstration (audios de test) pour le bandeau d'aide. */
+function estDemo(data: Oustaz[]): boolean {
+  return data.some((o) => o.dars.some((d) => d.audioUrl.includes('soundhelix.com')))
+}
+
+/**
+ * Charge le contenu depuis /dars.json (généré par le pont Telegram) s'il existe,
+ * sinon utilise les données de démonstration de src/data/oustaz.ts.
+ */
+function useContenu(): { data: Oustaz[]; pret: boolean } {
+  const [data, setData] = useState<Oustaz[]>(OUSTAZ)
+  const [pret, setPret] = useState(false)
+  useEffect(() => {
+    let annule = false
+    fetch(`${import.meta.env.BASE_URL}dars.json`, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('absent'))))
+      .then((json: unknown) => {
+        if (annule) return
+        if (Array.isArray(json) && json.length > 0) setData(json as Oustaz[])
+      })
+      .catch(() => {
+        /* pas de dars.json → on garde les données de démo */
+      })
+      .finally(() => !annule && setPret(true))
+    return () => {
+      annule = true
+    }
+  }, [])
+  return { data, pret }
+}
 
 export default function App() {
+  const { data: OUSTAZ_DATA } = useContenu()
   const [theme, setTheme] = usePersistentState<'clair' | 'sombre' | null>('dars:theme', null)
   const [favoris, setFavoris] = usePersistentState<string[]>('dars:favoris', [])
   const [positions, setPositions] = usePersistentState<Positions>('dars:positions', {})
@@ -43,23 +72,23 @@ export default function App() {
 
   const tousLesDars: DarsAvecOustaz[] = useMemo(
     () =>
-      OUSTAZ.flatMap((o) =>
+      OUSTAZ_DATA.flatMap((o) =>
         o.dars.map((d) => ({ ...d, oustazId: o.id, oustazNom: o.nom })),
       ),
-    [],
+    [OUSTAZ_DATA],
   )
 
   const q = recherche.trim().toLowerCase()
 
   const oustazFiltres: Oustaz[] = useMemo(() => {
-    if (!q) return OUSTAZ
-    return OUSTAZ.filter(
+    if (!q) return OUSTAZ_DATA
+    return OUSTAZ_DATA.filter(
       (o) =>
         o.nom.toLowerCase().includes(q) ||
         o.bio?.toLowerCase().includes(q) ||
         o.dars.some((d) => d.titre.toLowerCase().includes(q) || d.theme?.toLowerCase().includes(q)),
     )
-  }, [q])
+  }, [q, OUSTAZ_DATA])
 
   const darsFiltres: DarsAvecOustaz[] = useMemo(() => {
     if (!q) return []
@@ -76,7 +105,7 @@ export default function App() {
     [tousLesDars, favoris],
   )
 
-  const oustazCourant = OUSTAZ.find((o) => o.id === oustazOuvert) ?? null
+  const oustazCourant = OUSTAZ_DATA.find((o) => o.id === oustazOuvert) ?? null
   const courant = indexCourant >= 0 ? fileAttente[indexCourant] ?? null : null
 
   function lire(liste: DarsAvecOustaz[], index: number) {
@@ -154,7 +183,7 @@ export default function App() {
           </div>
         )}
 
-        {EST_DEMO && !oustazCourant && !q && (
+        {estDemo(OUSTAZ_DATA) && !oustazCourant && !q && (
           <p className="bandeau-demo" style={{ marginTop: 16 }}>
             <span>ⓘ</span>
             <span>
@@ -224,7 +253,7 @@ export default function App() {
             {onglet === 'oustaz' && (
               <>
                 <h2 className="section-titre">Les oustaz</h2>
-                <GrilleOustaz oustaz={OUSTAZ} onOuvrir={setOustazOuvert} positions={positions} />
+                <GrilleOustaz oustaz={OUSTAZ_DATA} onOuvrir={setOustazOuvert} positions={positions} />
               </>
             )}
 
